@@ -2,6 +2,13 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import mediapipe as mp
+try:
+    from mediapipe.python.solutions import hands as mp_hands
+except (ImportError, AttributeError):
+    try:
+        import mediapipe.solutions.hands as mp_hands
+    except Exception:
+        mp_hands = None
 import cv2
 import numpy as np
 import json
@@ -30,7 +37,7 @@ app.add_middleware(
 )
 
 # ─── MEDIAPIPE ───────────────────────────────────────────────────────────────
-mp_hands = mp.solutions.hands
+# mp_hands is imported above directly from mediapipe.python.solutions.hands
 
 # ─── PATHS ───────────────────────────────────────────────────────────────────
 DATA_FILE  = "data/training_data.json"
@@ -65,6 +72,9 @@ def extract_landmarks_from_video(video_path: str) -> list:
     Open a video file and extract hand landmark vectors from every 5th frame.
     Returns a list of 63-element normalized landmark arrays (one per hand per frame).
     """
+    if mp_hands is None:
+        raise HTTPException(500, "MediaPipe Hands solution is not initialized.")
+
     cap = cv2.VideoCapture(video_path)
     samples = []
     frame_idx = 0
